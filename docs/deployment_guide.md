@@ -1,26 +1,26 @@
 # Deployment guide
 
-Run from the repository root with writable local storage. Environment variables override `.env`; relative paths use the working directory.
+Run from the repository root with writable local storage. Environment variables override `.env`. Relative paths use the working directory.
 
 ## Configuration
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `TYPE_SAFE_API_KEY` | Empty | Decision-model credential; required at startup, including for HTTP replays |
-| `ASSEMBLY_API_KEY` | Empty | Transcription credential; required for live capture |
+| `TYPE_SAFE_API_KEY` | Empty | Decision-model credential. Required at startup, including for HTTP replays |
+| `ASSEMBLY_API_KEY` | Empty | Transcription credential. Required for live capture |
 | `APP_DB_PATH` | `data/prototype.sqlite3` | SQLite database |
 | `LOG_DIR` | `data/logs` | JSONL logs |
 | `ALLOWED_HOSTS` | `["localhost","127.0.0.1","::1"]` | JSON list of hostnames accepted in the `Host` header |
 | `CAPTURE_MAX_SECONDS` | `3600` | Positive time limit for one transcription session |
 | `CAPTURE_MAX_CONNECTIONS` | `2` | Positive number of transcription sessions open at once |
 | `DECISION_MAX_BATCH_SECONDS` | `60` | Positive speech duration that ends a batch before the target's turn ends |
-| `DECISION_MAX_BATCH_TURNS` | `3` | Positive number of turns that ends a batch before the target's turn ends; each turn adds topic questions to the request |
+| `DECISION_MAX_BATCH_TURNS` | `3` | Positive number of turns that ends a batch before the target's turn ends. Each turn adds topic questions to the request |
 | `DECISION_IDLE_SECONDS` | `20` | Positive time without new speech that ends a batch |
 | `DECISION_CONTEXT_SECONDS` | `30` | Nonnegative duration of earlier speech sent as context |
 | `DEBUG` | `false` | Framework debug mode |
 | `APP_NAME` | `conversation-monitor` | Application title |
 
-Use a fresh database path for this disposable schema. Run one process per database; multiple workers sharing storage are unsupported.
+Use a fresh database path for this disposable schema. Run one process per database. Multiple workers sharing storage are unsupported.
 
 Listen on localhost only. The server has no authentication, so listening on another address exposes all stored speech to the network.
 
@@ -32,7 +32,7 @@ uv run --no-dev uvicorn conversation_monitor.main:app \
   --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Startup migrates storage, creates the decision-model client, and starts the worker. A missing decision-model credential stops startup; a missing transcription credential disables capture. Audio goes to the transcription provider; transcripts and context go to the decision-model provider.
+Startup migrates storage, creates the decision-model client, and starts the worker. A missing decision-model credential stops startup. A missing transcription credential disables capture. Audio goes to the transcription provider. Transcripts and context go to the decision-model provider.
 
 ## Verify and diagnose
 

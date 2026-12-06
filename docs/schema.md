@@ -48,10 +48,10 @@ erDiagram
         TEXT model_id
         TEXT prompt_version
         REAL selection_threshold
-        INTEGER evaluated_at_us
-        INTEGER completed_at_us
-        TEXT action
-        REAL action_confidence
+        INTEGER evaluated_at_us "snapshot capture time"
+        INTEGER completed_at_us "before saving, not commit time"
+        TEXT action "null without new target speech"
+        REAL action_confidence "nullable"
         TEXT request_json
     }
     assessment_action_probability {
@@ -103,7 +103,7 @@ erDiagram
     speaker_revision |o--o{ observation : "speaker_revision_id"
     target_assignment ||--o{ assessment : "case_id and target_revision"
     observation ||--o{ assessment : "case_id and through_sequence"
-    assessment ||--|{ assessment_action_probability : "assessment_id"
+    assessment ||--o{ assessment_action_probability : "assessment_id"
     assessment ||--|{ classification : "assessment_id"
     observation ||--o{ classification : "observation_key"
     classification ||--|{ classification_topic_score : "classification_id"

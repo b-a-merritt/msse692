@@ -1,6 +1,6 @@
 # Useful commands
 
-Run from the repository root. Server startup requires a decision-model credential; see [configuration](deployment_guide.md#configuration).
+Run from the repository root. Server startup requires a decision-model credential. See [configuration](deployment_guide.md#configuration).
 
 | Task | Command |
 |---|---|

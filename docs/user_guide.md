@@ -4,9 +4,9 @@ Start the app using the [setup instructions](../README.md#run). A decision-model
 
 ## Microphone capture
 
-Configure the [transcription credential](deployment_guide.md#configuration), open [capture](http://127.0.0.1:8000/capture), choose whether the target speaks first or second, and select **Start microphone**. Allow microphone access and speak in that order. Each Start creates a fresh case; save the displayed case ID.
+Configure the [transcription credential](deployment_guide.md#configuration), open [capture](http://127.0.0.1:8000/capture), choose whether the target speaks first or second, and select **Start microphone**. Allow microphone access and speak in that order. Each Start creates a fresh case. Save the displayed case ID.
 
-The page shows transcripts, session-local speaker labels, and signal levels. **Unassigned** speech is stored with speaker `PENDING`. Assessment waits until the selected speaking order resolves. Speaker corrections update the transcript only; assessments use the labels speech arrived with, and the target does not change.
+The page shows transcripts, session-local speaker labels, and signal levels. **Unassigned** speech is stored with speaker `PENDING`. Assessment waits until the selected speaking order resolves. Speaker corrections update the transcript only. Assessments use the labels speech arrived with, and the target does not change.
 
 Select **Stop** and wait for completion. An error or early close means capture is incomplete, but committed speech remains saved. Reloading clears the display. Microphone capture requires localhost or HTTPS, AudioWorklet support, and a 16 kHz audio context.
 
@@ -34,18 +34,18 @@ The script preserves recorded gaps unless `--delay` is supplied. Use fresh stora
 
 ## Results
 
-Read **GET /api/v1/cases/{case_id}/assessments**. Results contain topics, target behavior scores, intensity, and an action: `remain_silent`, `await_context`, `reflect_later`, or `intervene`. An assessment covers a target turn and the other speech before it. It starts once the target stops speaking, after three turns, after 60 s of speech, or after 20 s without speech. A batch without new target speech has no action. Results depend on the conversation and model; no phrase guarantees an action. An `intervene` action creates an intervention with a fixed message. Read pending ones with **GET /api/v1/interventions?case_id={case_id}&status=pending**, or deliver them with **POST /api/v1/cases/{case_id}/interventions/deliver**. One that waits over 60 s, or is followed by a newer assessment of the target, expires instead.
+Read **GET /api/v1/cases/{case_id}/assessments**. Results contain topics, target behavior scores, intensity, and an action: `remain_silent`, `await_context`, `reflect_later`, or `intervene`. A batch closes when another speaker's observation follows the target's speech, at a speaker change after three turns, when its speech spans 60 s, or after 20 s without a new observation. The worker assesses closed batches sequentially, so processing can wait behind other cases. A batch without new target speech has no action. Results depend on the conversation and model. No phrase guarantees an action. An `intervene` action creates an intervention with a fixed message. Read pending ones with **GET /api/v1/interventions?case_id={case_id}&status=pending**, or deliver them with **POST /api/v1/cases/{case_id}/interventions/deliver**. An unsent intervention expires at 60 s, when the target revision changes, or when a newer assessment of the target has an action. Delivery marks records sent and returns them without sending an external notification.
 
-An empty list can mean the target's turn is still open, inference is pending, the target is unresolved, or processing failed. Check **GET /api/v1/cases/{case_id}**, readiness, and server logs. Change the target through PUT using either `target_speaker_order` (1 or 2) or `target_speaker_id`; selecting a label clears the order.
+An empty list can mean the target's turn is still open, inference is pending, the target is unresolved, or processing failed. Check **GET /api/v1/cases/{case_id}**, readiness, and server logs. Change the target through PUT using either `target_speaker_order` (1 or 2) or `target_speaker_id`. Selecting a label clears the order.
 
 For validation and storage errors, see the [API reference](api.md#errors).
 
 ## Pattern evidence
 
-After replaying conversations, discover the topics that preceded undesired behavior in all of them:
+After replaying conversations, discover the topics that preceded undesired behavior in every qualifying conflict trace:
 
 ```bash
 uv run discover-model
 ```
 
-It prints the stored model's topics, or reports that fewer than 3 conversations ended in undesired behavior. Use the same `APP_DB_PATH` as the server. Later decisions check each conversation against the newest model; when every listed topic has come up, the action question is told so. Evidence never triggers an intervention by itself, and a run without a model is unaffected. The stored request in `assessment.request_json` records any evidence; the assessments API does not show it.
+It prints the stored model's topics, or reports that fewer than 3 conversations ended in undesired behavior. Use the same `APP_DB_PATH` as the server. Later decisions check each conversation against the newest model. When every listed topic appears in earlier assessments and the trace has not reached undesired behavior, the action question receives that evidence. Topics in the current batch do not contribute to the match. Evidence never triggers an intervention by itself, and a run without a model is unaffected. The stored request in `assessment.request_json` records any evidence. The assessments API does not show it.

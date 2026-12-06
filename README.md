@@ -1,6 +1,6 @@
 # conversation-monitor
 
-A research prototype that uses a transcription provider and a decision model to assess conversation. It stores topic scores, target-speaker behavior scores, and action recommendations in SQLite. It does not automatically create interventions.
+A research prototype that uses a transcription provider and a decision model to assess conversation. It stores topic scores, target-speaker behavior scores, and action recommendations in SQLite. An `intervene` recommendation automatically creates an intervention record. Clients retrieve and mark interventions delivered through the API. The system sends no external notification.
 
 ## Run
 

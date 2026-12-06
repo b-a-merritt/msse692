@@ -2,7 +2,7 @@
 
 ## Result
 
-The median time from the end of speech to a stored decision is 3.37 s on film replays and 8.35 s on live capture. The model call takes about 0.5 s of that. Most of the rest is waiting for the batch to close and, on live capture, transcription.
+Median decision completion time is 3.37 s from observation receipt on film replays and 8.35 s from speech end on live capture. Completion is timestamped immediately before saving, so these measurements exclude the save and commit. The model call and local processing take about 0.5 s of that. Most of the rest is waiting for the batch to close and, on live capture, transcription.
 
 One worker handles about 2.1 assessments per second. It kept up with 10 simultaneous conversations but not 20, where the median decision time rose to 23.27 s. Every observation and batch was still stored and handled once. This evaluation reports measurements and sets no targets.
 
@@ -23,10 +23,10 @@ All runs used one machine: WSL2 Linux with 12 cores, Python 3.13.15, SQLite 3.53
 | Transcription | `received_at` minus `end_at`, live capture only |
 | Wait to close | From the arrival of the batch's last observation until the next observation arrives, up to 20 s |
 | Poll wait | From the batch closing until the worker picks it up (`evaluated_at`) |
-| Model call and store | `evaluated_at` to `completed_at` |
-| Total | End of speech to `completed_at` |
+| Model call and local processing | `evaluated_at` to `completed_at`, ending immediately before saving |
+| Total | Replay observation receipt or live speech end to `completed_at`. Excludes saving, commit, and client delivery |
 
-Each percentile is calculated separately, so the parts do not add up to the total.
+The worker records `evaluated_at` when it captures the batch snapshot and `completed_at` before storing the assessment, intervention, and progress. The interval includes local processing as well as the model call. Each percentile is calculated separately, so the parts do not add up to the total. The 4.98 s difference between replay and live medians does not isolate transcription delay.
 
 ## Response time
 
@@ -46,12 +46,12 @@ Mid-conversation parts:
 | Transcription | Not applicable | 1.57 / 12.21 / 12.21 |
 | Wait to close | 2.36 / 11.12 / 20.00 | 1.35 / 13.02 / 13.02 |
 | Poll wait | 0.59 / 1.00 / 2.40 | 0.71 / 2.33 / 2.33 |
-| Model call and store | 0.50 / 0.69 / 1.08 | 0.40 / 0.59 / 0.59 |
+| Model call and local processing | 0.50 / 0.69 / 1.08 | 0.40 / 0.59 / 0.59 |
 | Total | 3.37 / 11.82 / 21.52 | 8.35 / 15.01 / 15.01 |
 
 ## Capacity
 
-Each phase adds more simultaneous conversations. Phase 3 started before phase 2 finished: phase 2's last assessment was stored 284 s into the run, and phase 3's first observation arrived at 251 s.
+Each phase adds more simultaneous conversations. Phase 3 started before phase 2 finished: phase 2's last assessment completed 284 s into the run, and phase 3's first observation arrived at 251 s.
 
 | Phase | Conversations | Observations offered | Observations received | Assessments | Mid-conversation decision p50 / p95 / max (s) | Conversation-end decision p50 / p95 / max (s) |
 |---|---|---|---|---|---|---|
@@ -59,7 +59,7 @@ Each phase adds more simultaneous conversations. Phase 3 started before phase 2 
 | 2 | 20 | 7.2/s | 6.5/s | 268 | 23.27 / 50.04 / 62.44 | 45.65 / 60.62 / 74.01 |
 | 3 | 30 | 10.6/s | 9.4/s | 402 | 51.02 / 99.65 / 107.70 | 99.15 / 107.48 / 108.79 |
 
-From 180 s to 420 s, while batches were waiting, the worker handled 2.05–2.15 assessments per second. From the first assessment to the last, it averaged 1.80 per second. The model call and store took 0.41 s at p50, 0.54 s at p95, and 0.81 s at most.
+From 180 s to 420 s, while batches were waiting, the worker handled 2.05–2.15 assessments per second. From the first assessment to the last, it averaged 1.80 per second. The model call and local processing took 0.41 s at p50, 0.54 s at p95, and 0.81 s at most.
 
 In phase 1, 10 conversations produced about 1.6 batches per second, or about 0.16 per conversation. At that rate, 2.1 assessments per second serves about 13 conversations. This is an estimate. No run had 13 conversations.
 
@@ -70,14 +70,14 @@ In phase 1, 10 conversations produced about 1.6 batches per second, or about 0.1
 | Server CPU, share of one core | p50 7%, p95 14%, max 17% |
 | Server memory (RSS) | 227 MB at start, 237 MB at peak |
 | Database size after the run | 129 MB, about 160 KB per assessment |
-| Share of the run the worker spent on model calls and storage | 77% |
+| Share of the run spent between assessment snapshot and pre-save completion | 77% |
 
 The server process was sampled every 2 s. CPU use is low because the worker mostly waits for the provider.
 
 ## Bottlenecks
 
 1. **Batch closing.** A target's turn closes when the next speaker's observation arrives, so decision time includes the next speaker's speech. This is the largest part of replay decision time at p50 and p95. A conversation's last batch waits the full 20 s.
-2. **One sequential worker.** The worker makes one model call at a time, which limits capacity to about 2.1 assessments per second. Above that, decision time grows as batches wait. Receiving observations is not affected.
+2. **One sequential worker.** The worker makes one model call at a time, which limits capacity to about 2.1 assessments per second. Above that, decision time grows as batches wait. Ingestion remained responsive in the tested workload.
 
 On live capture, transcription is the largest part at p50 and reaches 12.21 s. This comes from only 15 decisions, so it is not listed as a third bottleneck.
 
@@ -87,7 +87,8 @@ All 1,812 stress observations were stored and all 804 batches were handled. No b
 
 ## Limitations
 
-- Live capture has only 17 decisions, so its p95 and maximum rest on few rows.
+- Live capture has only 17 decisions, including 15 mid-conversation decisions, so its p95 and maximum rest on few rows.
+- These measurements do not establish transcription accuracy or a 30-minute continuous-capture acceptance result.
 - Results come from one machine, and the provider's response time is outside the system's control.
 - Stress speech is short synthetic dialogue with alternating speakers.
 - Phases 4–6 were not run. They offer more load than phase 3, which the worker already could not keep up with.

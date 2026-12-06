@@ -1,8 +1,8 @@
-## Online Normative Conformance of Conversational Observations
+## Conversation Monitor
 
 # Quality Assurance Report
 
-Last updated: Nov 19, 2026
+Last updated: Dec 6, 2026
 
 # **Team: *Individual Track***
 
@@ -12,9 +12,9 @@ Last updated: Nov 19, 2026
 
 The prototype transcribes live speech, stores it as observations, and asks a decision model fixed questions about each batch of speech. It stores the scores and action, and creates an intervention when the action is `intervene`.
 
-All 570 automated tests pass. Unit tests alone cover 98.40% of statements and branches, above the required 95%. Lint, formatting, type checks, and the dependency audit report no issues.
+Python verification on December 6 passed all 350 unit tests and 182 integration tests. Unit coverage is 98.40%, above the independent 95% branch-aware gate. The integration suite passes outside the restricted execution sandbox. The 38 JavaScript tests and lint, formatting, type, and dependency-audit results below are from the prior completed verification.
 
-Twelve film scenes, 120 human-rated PersonaConflicts dialogues, and 74 ConvoKit `r/changemyview` threads were each replayed three times. The film intervention result never changed; on the 10 scenes also run with the earlier keyword rules, the decision model matched 8 and the rules matched 6. On PersonaConflicts, the model matched 117, 116, and 118 of 120 cases across the three replays (97.5% overall), and 116 of 120 had the same result in every replay. On the ConvoKit pre-derailment prefixes and civil debate pairs, the model matched 46, 46, and 44 of 74 cases (61.3% overall), with 69 of 74 unchanged across replays. The main open defects are false positives on victim distress, caring confrontation, and sharp civil debate, along with missed cruelty.
+Twelve film scenes, 120 human-rated PersonaConflicts dialogues, and 74 ConvoKit `r/changemyview` threads were each replayed three times. The film intervention result never changed. It matched 9 of 11 determinate expectations (81.8%). The remaining scene allows either outcome and is excluded from that accuracy denominator. On PersonaConflicts, the model matched 117, 116, and 118 of 120 cases across the three replays (97.5% overall), and 116 of 120 had the same result in every replay. On the ConvoKit pre-derailment prefixes and civil debate pairs, the model matched 46, 46, and 44 of 74 cases (61.3% overall), with 69 of 74 unchanged across replays. The main open defects are false positives on victim distress, caring confrontation, and sharp civil debate, along with missed cruelty.
 
 The system is ready for research demonstration on one machine. It is not ready for production: it has no authentication and has not been studied with real couples.
 
@@ -54,11 +54,13 @@ Coverage is measured with coverage.py through pytest-cov, with branch measuremen
 
 ## **Results**
 
+Python results are from December 6. The JavaScript result is from the prior completed verification.
+
 | Suite | Tests | Passed | Failed | Time |
 | :---- | :---- | :---- | :---- | :---- |
-| Unit (Python) | 350 | 350 | 0 | About 4 s |
+| Unit (Python) | 350 | 350 | 0 | 6.90 s |
 | Unit (JavaScript) | 38 | 38 | 0 | Not recorded |
-| Integration | 182 | 182 | 0 | About 11 s |
+| Integration | 182 | 182 | 0 | 8.86 s |
 | Total | 570 | 570 | 0 | |
 
 ## **Scenario acceptance testing**
@@ -72,9 +74,8 @@ Instead, I wrote down the expected outcome for each scenario and replayed it thr
 | Result | Outcome |
 | :---- | :---- |
 | Intervention result across replays | Unchanged for all 12 cases |
-| Cases matched in every replay | 10 of 12 |
-| Cases 3–12, decision model | 8 of 10 |
-| Cases 3–12, query-based rules | 6 of 10 |
+| Determinate expectations matched in every replay | 9 of 11 (81.8%) |
+| All-case scoring in the prediction file | 10 of 12 (83.3%), counting case 7 as a match for either outcome |
 | False positives | Cases 6 and 11, in every replay |
 
 Intervention counts varied between replays, most in case 1 (4, 5, 3), case 11 (4, 2, 2), and case 5 (24, 24, 22). Some expected behaviors appeared in only some replays, such as stonewalling in case 10 (2 of 3) and cruelty in case 8 (1 of 3).
@@ -85,20 +86,25 @@ Intervention counts varied between replays, most in case 1 (4, 5, 3), case 11 (4
 | :---- | :---- |
 | First intervention earlier in conversations 01 and 02 | Earlier in 01 (turn 16 against turns 18, 20, 20). Unchanged in 02 (turn 12) |
 | Conversations 03–06 unchanged | Held |
-| Behavior scores do not differ | Held: mean difference 0.0057 between conditions, 0.0055 within |
+| Behavior-score variation | Mean difference 0.0057 between conditions, compared with 0.0055 within a condition |
 | Whether to intervene | Matched the prediction in all 36 runs |
 
-**PersonaConflicts.** All 120 human-rated dialogues (60 conflict and 60 non-conflict) from Shen et al. (2025), three replays each.
+Historical evidence and the intervention criterion change together in this experiment. It tests the combined policy, not history alone, and does not show that earlier recommendations are more helpful.
+
+**PersonaConflicts.** All 120 human-rated dialogues (60 conflict and 60 non-conflict) from Shen et al. (2025), three replays each. A majority decision means at least two runs recommend intervention. Majority agreement is calculated over 120 conversations. Per-run agreement is calculated over 360 replays.
 
 | Result | Outcome |
 | :---- | :---- |
 | Intervention result across replays | Unchanged for 116 of 120 cases (96.7%) |
 | Cases matched per replay | 117, 116, and 118 of 120 (351 of 360 runs, 97.5%) |
-| Conflict cases matched | 59, 59, and 60 of 60 (`pc-19-conflict` missed in 2 runs; raters scored `speaker-2` at 1.75) |
+| Conflict cases matched | 59, 59, and 60 of 60 (`pc-19-conflict` missed in 2 runs. Raters scored `speaker-2` at 1.75) |
 | Non-conflict cases matched | 58, 57, and 58 of 60 (173 of 180 runs, 96.1%) |
-| Agreement with four-rater threshold (`chosen_ss >= 2.50`) | 109, 108, and 108 of 120 (323 of 330 runs, 97.9%, on the 110 cases where raters and scenario label agree) |
+| Agreement with four-rater threshold (`chosen_ss >= 2.50`), all cases | 109, 108, and 108 of 120 (325 of 360 runs, 90.3%) |
+| Agreement on the subset where raters and scenario labels agree | 323 of 330 runs (97.9%), covering 110 conversations |
+| Majority agreement with scenario labels | 117 of 120 conversations (97.5%) |
+| Majority agreement with human-rating labels | 109 of 120 conversations (90.8%) |
 
-**ConvoKit CGA-CMV.** 74 test threads (37 topic-matched pairs of pre-derailment `awry` prefixes and `civil` debates) from Chang and Danescu-Niculescu-Mizil (2019), three replays each.
+**ConvoKit CGA-CMV.** This supplemental evaluation contains 74 test threads (37 topic-matched pairs of pre-derailment `awry` prefixes and `civil` debates) from Chang and Danescu-Niculescu-Mizil (2019), three replays each.
 
 | Result | Outcome |
 | :---- | :---- |
@@ -153,12 +159,14 @@ Pre-commit runs the formatter, lint, type, and lockfile checks before each commi
 
 [Quality Attribute Evaluation](quality_attribute_evaluation.md) has the method and full results.
 
-| Seconds, end of speech to stored decision, mid-conversation | n | p50 | p95 | Max |
+| Seconds to pre-save decision completion, mid-conversation | n | p50 | p95 | Max |
 | :---- | :---- | :---- | :---- | :---- |
 | Film replays | 348 | 3.37 | 11.82 | 21.52 |
 | Live capture | 15 | 8.35 | 15.01 | 15.01 |
 
-One worker handles about 2.1 assessments per second. It kept up with 10 simultaneous conversations but not 20. Under that load, the server used at most 17% of one core and 237 MB of memory.
+Replay timing starts at observation receipt. Live timing starts at speech end. Both end before saving and exclude commit and delivery time.
+
+One worker handles about 2.1 assessments per second. It kept up with 10 simultaneous conversations but not 20. Across the tested workload, the server used at most 17% of one core and 237 MB of memory.
 
 ## **Security**
 
